@@ -22,6 +22,8 @@ import com.example.officebooking.presence.PresenceService;
 import com.example.officebooking.presence.PresenceStatus;
 import com.example.officebooking.presence.PresenceType;
 import com.example.officebooking.presence.RemoteLimitPolicy;
+import com.example.officebooking.remotework.QuotaPolicy.Effective;
+import com.example.officebooking.remotework.RemoteQuotaService;
 import com.example.officebooking.settings.AppSettings;
 import com.example.officebooking.settings.AppSettingsRepository;
 import com.example.officebooking.settings.LimitRule;
@@ -72,6 +74,7 @@ public class AllocationService {
     private final PresenceRepository presenceRepo;
     private final UserRepository users;
     private final SettingsService settingsService;
+    private final RemoteQuotaService quotas;
     private final AppSettingsRepository settingsRepo;
     private final BookingRules rules;
     private final AdvisoryLocks locks;
@@ -83,8 +86,8 @@ public class AllocationService {
 
     public AllocationService(AllocationRunRepository runRepo, AllocationResultRepository resultRepo,
                              WorkPreferenceRepository prefRepo, PresenceRepository presenceRepo, UserRepository users,
-                             SettingsService settingsService, AppSettingsRepository settingsRepo, BookingRules rules,
-                             AdvisoryLocks locks, AuditService audit, NotificationService notifications,
+                             SettingsService settingsService, RemoteQuotaService quotas, AppSettingsRepository settingsRepo,
+                             BookingRules rules, AdvisoryLocks locks, AuditService audit, NotificationService notifications,
                              AllocationApplier applier, PlatformTransactionManager txManager, Clock clock) {
         this.runRepo = runRepo;
         this.resultRepo = resultRepo;
@@ -92,6 +95,7 @@ public class AllocationService {
         this.presenceRepo = presenceRepo;
         this.users = users;
         this.settingsService = settingsService;
+        this.quotas = quotas;
         this.settingsRepo = settingsRepo;
         this.rules = rules;
         this.locks = locks;
@@ -247,8 +251,15 @@ public class AllocationService {
             days.add(new Day(d, s.getOfficeCapacity(), free, existingByDate.getOrDefault(d, Map.of()),
                     candidates.getOrDefault(d, List.of())));
         }
+        // индивидуальные квоты сотрудников имеют приоритет над общим правилом
+        Map<Long, Integer> weeklyOverrides = new HashMap<>();
+        Map<Long, Integer> monthlyOverrides = new HashMap<>();
+        for (User u : userById.values()) {
+            if (u.getRemoteWeekLimit() != null) weeklyOverrides.put(u.getId(), u.getRemoteWeekLimit());
+            if (u.getRemoteMonthLimit() != null) monthlyOverrides.put(u.getId(), u.getRemoteMonthLimit());
+        }
         List<Decision> decisions = AllocationAlgorithm.allocate(days, new Params(s.getAllocationPolicy(), weeklyMax,
-                monthlyMax, today, missed, weekRemote, monthRemote));
+                monthlyMax, today, missed, weekRemote, monthRemote, weeklyOverrides, monthlyOverrides));
 
         AllocationRun run = new AllocationRun();
         run.setRangeFrom(from);
@@ -362,7 +373,7 @@ public class AllocationService {
     }
 
     private void checkRemoteForAdjust(Long runId, Long resultId, Long userId, LocalDate date) {
-        Map<PeriodType, LimitRule> active = settingsService.activeRules();
+        Effective quota = quotas.effectiveForUser(userId);
         LocalDate ws = PresenceService.weekStart(date);
         YearMonth ym = YearMonth.from(date);
         long weekUsed = presenceRepo.countByUser_IdAndTypeAndStatusAndPresenceDateBetween(
@@ -377,8 +388,8 @@ public class AllocationService {
             if (YearMonth.from(od).equals(ym)) monthUsed++;
         }
         LocalDate today = rules.today();
-        List<String> violations = RemoteLimitPolicy.violations(active.get(PeriodType.WEEKLY), weekUsed,
-                !today.isBefore(ws) && !today.isAfter(ws.plusDays(6)), active.get(PeriodType.MONTHLY), monthUsed,
+        List<String> violations = RemoteLimitPolicy.violationsForLimits(quota.week().max(), weekUsed,
+                !today.isBefore(ws) && !today.isAfter(ws.plusDays(6)), quota.month().max(), monthUsed,
                 ym.equals(YearMonth.from(today)));
         if (!violations.isEmpty()) {
             throw new ApiException(org.springframework.http.HttpStatus.CONFLICT, "REMOTE_LIMIT_EXCEEDED",

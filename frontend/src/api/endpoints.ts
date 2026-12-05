@@ -4,6 +4,7 @@ import type {
   NotificationsResponse, Outcome, PreferenceDay, PreferencesResponse, PreferenceType, RunDetail, Task, TaskPriority,
   TaskStatus, CalendarDay, CredentialsResponse, Dashboard, Employee, LimitRule, LoginResponse, MyStats, PageResponse, PresenceDto,
   PresenceStatus, ReportRow, Role, Settings, SummaryRow, TeamResponse, User,
+  ManagerRemoteDay, ManagerReportRow, QuotaResponse, RemoteReport, UserQuotaRow,
 } from '../types/api'
 
 export const authApi = {
@@ -23,6 +24,17 @@ export const presenceApi = {
   cancelBooking: (id: number) => api.delete<PresenceDto>(`/bookings/${id}`).then((r) => r.data),
   remote: (date: string) => api.post<PresenceDto>('/remote-days', { date }).then((r) => r.data),
   cancelRemote: (id: number) => api.delete<PresenceDto>(`/remote-days/${id}`).then((r) => r.data),
+}
+
+export const remoteWorkApi = {
+  quota: (date?: string) =>
+    api.get<QuotaResponse>('/remote-work/quota', { params: { date } }).then((r) => r.data),
+  report: (date: string) =>
+    api.get<RemoteReport>('/remote-work/report', { params: { date } }).then((r) => r.data),
+  createReport: (body: { date: string; text: string; links: string[] }) =>
+    api.post<RemoteReport>('/remote-work/report', body).then((r) => r.data),
+  updateReport: (id: number, body: { text: string; links: string[] }) =>
+    api.put<RemoteReport>(`/remote-work/report/${id}`, body).then((r) => r.data),
 }
 
 export const statsApi = {
@@ -54,6 +66,13 @@ export const managerApi = {
     api.get<PageResponse<AuditRow>>('/manager/audit', { params: p }).then((r) => r.data),
   settings: () => api.get<Settings>('/manager/settings').then((r) => r.data),
   saveSettings: (s: Omit<Settings, 'timezone'>) => api.put<Settings>('/manager/settings', s).then((r) => r.data),
+  remoteOnDate: (date: string) =>
+    api.get<ManagerRemoteDay>('/manager/remote-work', { params: { date } }).then((r) => r.data),
+  remoteReports: (from: string, to: string, userId?: number) =>
+    api.get<ManagerReportRow[]>('/manager/remote-work/reports', { params: { from, to, userId } }).then((r) => r.data),
+  remoteQuotas: () => api.get<UserQuotaRow[]>('/manager/remote-work/quotas').then((r) => r.data),
+  saveRemoteQuota: (userId: number, body: { weekLimit: number | null; monthLimit: number | null }) =>
+    api.put<UserQuotaRow>(`/manager/remote-work/quotas/${userId}`, body).then((r) => r.data),
   limitRules: () => api.get<LimitRule[]>('/manager/limit-rules').then((r) => r.data),
   saveLimitRules: (rules: LimitRule[]) => api.put<LimitRule[]>('/manager/limit-rules', rules).then((r) => r.data),
 }
@@ -114,6 +133,7 @@ export interface ManagerTaskForm extends TaskForm {
 
 export const tasksApi = {
   day: (date: string) => api.get<DayTasks>('/tasks', { params: { date } }).then((r) => r.data),
+  range: (from: string, to: string) => api.get<Task[]>('/tasks/range', { params: { from, to } }).then((r) => r.data),
   create: (f: TaskForm) => api.post<Task>('/tasks', f).then((r) => r.data),
   update: (id: number, f: TaskForm) => api.put<Task>(`/tasks/${id}`, f).then((r) => r.data),
   setStatus: (id: number, status: TaskStatus) =>

@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
-import { App, Alert, Button, Card, Descriptions, Empty, List, Modal, Popconfirm, Space, Spin, Tag, Typography } from 'antd'
+import { App, Alert, Button, Card, Descriptions, Empty, List, Modal, Popconfirm, Space, Spin, Tabs, Tag, Typography } from 'antd'
 import { LeftOutlined, RightOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import dayjs from 'dayjs'
-import { calendarApi, presenceApi } from '../../api/endpoints'
+import { calendarApi, presenceApi, tasksApi } from '../../api/endpoints'
 import { errorMessage } from '../../api/client'
 import type { CalendarDay } from '../../types/api'
 import { DATE_FMT, describeDay, formatDate, todayBishkek, type DayTone } from '../../utils/format'
+import { DayTasksPanel } from '../tasks/DayTasksPanel'
+import { RemoteQuotaCard } from '../remote-work/RemoteQuotaCard'
+import { RemoteReportPanel } from '../remote-work/RemoteReportPanel'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const TONE_LABEL: Record<DayTone, string> = {
@@ -23,6 +26,8 @@ export function CalendarPage() {
   const queryClient = useQueryClient()
   const [month, setMonth] = useState(() => dayjs(todayBishkek()).startOf('month'))
   const [selected, setSelected] = useState<CalendarDay | null>(null)
+  // вкладка запоминается: если работаете с задачами, следующий день тоже откроется на «Задачах»
+  const [tab, setTab] = useState<'presence' | 'tasks' | 'report'>('presence')
 
   const from = month.format(DATE_FMT)
   const to = month.endOf('month').format(DATE_FMT)
@@ -32,9 +37,28 @@ export function CalendarPage() {
     queryFn: () => calendarApi.get(from, to),
   })
 
+  // задачи месяца нужны только для счётчиков в ячейках; ошибка загрузки календарь не блокирует
+  const tasksQuery = useQuery({
+    queryKey: ['tasks', 'range', from, to],
+    queryFn: () => tasksApi.range(from, to),
+  })
+  const tasksByDate = useMemo(() => {
+    const map = new Map<string, { total: number; done: number }>()
+    for (const t of tasksQuery.data ?? []) {
+      const e = map.get(t.taskDate) ?? { total: 0, done: 0 }
+      e.total += 1
+      if (t.status === 'DONE') e.done += 1
+      map.set(t.taskDate, e)
+    }
+    return map
+  }, [tasksQuery.data])
+
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['calendar'] })
     queryClient.invalidateQueries({ queryKey: ['my-stats'] })
+    queryClient.invalidateQueries({ queryKey: ['remote-quota'] })
+    queryClient.invalidateQueries({ queryKey: ['remote-report'] })
+    queryClient.invalidateQueries({ queryKey: ['manager-remote'] })
     queryClient.invalidateQueries({ queryKey: ['team'] })
   }
 
@@ -85,6 +109,8 @@ export function CalendarPage() {
         </Space>
       </Space>
 
+      <RemoteQuotaCard />
+
       <div className="cal-legend" aria-label="Обозначения">
         {(Object.keys(TONE_LABEL) as DayTone[]).map((t) => (
           <span key={t} className={`tone-${t}`}>{TONE_LABEL[t]}</span>
@@ -102,13 +128,15 @@ export function CalendarPage() {
           {cells.map((d, i) => {
             if (!d) return <div key={`e${i}`} className="cal-empty" />
             const v = describeDay(d)
+            const tk = tasksByDate.get(d.date)
             return (
               <button key={d.date} type="button" className={`cal-cell tone-${v.tone}`}
                 onClick={() => setSelected(d)}
-                aria-label={`${formatDate(d.date)}. ${v.officeText}. ${v.statusText ?? TONE_LABEL[v.tone]}`}>
+                aria-label={`${formatDate(d.date)}. ${v.officeText}. ${v.statusText ?? TONE_LABEL[v.tone]}${tk ? `. Задачи: выполнено ${tk.done} из ${tk.total}` : ''}`}>
                 <span className="num">{dayjs(d.date).date()}</span>
                 <span className="line">{v.officeText}</span>
                 {v.statusText && <span className="line"><b>{v.statusText}</b></span>}
+                {tk && <span className="line task-line">Задачи: {tk.done}/{tk.total}</span>}
               </button>
             )
           })}
@@ -132,54 +160,73 @@ export function CalendarPage() {
         )}
       </Card>
 
-      <Modal open={!!current} onCancel={() => setSelected(null)} footer={null}
+      <Modal open={!!current} onCancel={() => setSelected(null)} footer={null} width={640}
         title={current ? formatDate(current.date) : ''} destroyOnClose>
         {current && (
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <Descriptions size="small" column={1} bordered>
-              <Descriptions.Item label="Офис">{describeDay(current).officeText.replace('Офис: ', '')}</Descriptions.Item>
-              <Descriptions.Item label="Мой статус">
-                {current.myStatus === 'OFFICE' ? 'В офисе' : current.myStatus === 'REMOTE' ? 'Удалённо' : 'Не выбран'}
-              </Descriptions.Item>
-            </Descriptions>
-            {current.myStatus === 'NONE' && (!current.canBook || !current.canRemote) && (
-              <Alert type="warning" showIcon message="Почему доступны не все действия"
-                description={
-                  <ul style={{ margin: 0, paddingLeft: 18 }}>
-                    {!current.canBook && (
-                      <li>Бронирование места: {current.bookReason ?? current.unavailableReason ?? 'недоступно'}</li>
+          <Tabs activeKey={tab === 'report' && current.myStatus !== 'REMOTE' ? 'presence' : tab} onChange={(k) => setTab(k as 'presence' | 'tasks' | 'report')}
+            items={[
+              {
+                key: 'presence',
+                label: 'Присутствие',
+                children: (
+                  <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                    <Descriptions size="small" column={1} bordered>
+                      <Descriptions.Item label="Офис">{describeDay(current).officeText.replace('Офис: ', '')}</Descriptions.Item>
+                      <Descriptions.Item label="Мой статус">
+                        {current.myStatus === 'OFFICE' ? 'В офисе' : current.myStatus === 'REMOTE' ? 'Удалённо' : 'Не выбран'}
+                      </Descriptions.Item>
+                    </Descriptions>
+                    {current.myStatus === 'NONE' && (!current.canBook || !current.canRemote) && (
+                      <Alert type="warning" showIcon message="Почему доступны не все действия"
+                        description={
+                          <ul style={{ margin: 0, paddingLeft: 18 }}>
+                            {!current.canBook && (
+                              <li>Бронирование места: {current.bookReason ?? current.unavailableReason ?? 'недоступно'}</li>
+                            )}
+                            {!current.canRemote && (
+                              <li>Удалённая работа: {current.remoteReason ?? current.unavailableReason ?? 'недоступно'}</li>
+                            )}
+                          </ul>
+                        } />
                     )}
-                    {!current.canRemote && (
-                      <li>Удалённая работа: {current.remoteReason ?? current.unavailableReason ?? 'недоступно'}</li>
+                    <Space wrap>
+                      {current.myStatus === 'NONE' && (
+                        <>
+                          <Button type="primary" disabled={!current.canBook} loading={run.isPending}
+                            onClick={() => run.mutate({ kind: 'book', day: current })}>
+                            Забронировать место
+                          </Button>
+                          <Button disabled={!current.canRemote} loading={run.isPending}
+                            onClick={() => run.mutate({ kind: 'remote', day: current })}>
+                            Работаю удалённо
+                          </Button>
+                        </>
+                      )}
+                      {current.myStatus !== 'NONE' && (
+                        <Popconfirm title="Отменить запись?" okText="Отменить запись" cancelText="Назад"
+                          disabled={!current.canCancel}
+                          onConfirm={() => run.mutate({ kind: 'cancel', day: current })}>
+                          <Button danger disabled={!current.canCancel} loading={run.isPending}>Отменить запись</Button>
+                        </Popconfirm>
+                      )}
+                    </Space>
+                    {current.myStatus !== 'NONE' && !current.canCancel && (
+                      <Typography.Text type="secondary">{current.cancelReason ?? 'Срок отмены этой записи истёк.'}</Typography.Text>
                     )}
-                  </ul>
-                } />
-            )}
-            <Space wrap>
-              {current.myStatus === 'NONE' && (
-                <>
-                  <Button type="primary" disabled={!current.canBook} loading={run.isPending}
-                    onClick={() => run.mutate({ kind: 'book', day: current })}>
-                    Забронировать место
-                  </Button>
-                  <Button disabled={!current.canRemote} loading={run.isPending}
-                    onClick={() => run.mutate({ kind: 'remote', day: current })}>
-                    Работаю удалённо
-                  </Button>
-                </>
-              )}
-              {current.myStatus !== 'NONE' && (
-                <Popconfirm title="Отменить запись?" okText="Отменить запись" cancelText="Назад"
-                  disabled={!current.canCancel}
-                  onConfirm={() => run.mutate({ kind: 'cancel', day: current })}>
-                  <Button danger disabled={!current.canCancel} loading={run.isPending}>Отменить запись</Button>
-                </Popconfirm>
-              )}
-            </Space>
-            {current.myStatus !== 'NONE' && !current.canCancel && (
-              <Typography.Text type="secondary">{current.cancelReason ?? 'Срок отмены этой записи истёк.'}</Typography.Text>
-            )}
-          </Space>
+                  </Space>
+                ),
+              },
+              ...(current.myStatus === 'REMOTE' ? [{
+                key: 'report',
+                label: 'Отчёт',
+                children: <RemoteReportPanel date={current.date} />,
+              }] : []),
+              {
+                key: 'tasks',
+                label: tasksByDate.get(current.date) ? `Задачи (${tasksByDate.get(current.date)!.total})` : 'Задачи',
+                children: <DayTasksPanel date={current.date} />,
+              },
+            ]} />
         )}
       </Modal>
     </Space>

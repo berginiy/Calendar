@@ -393,3 +393,70 @@ export interface NotificationsResponse {
   unread: number
   items: AppNotification[]
 }
+
+// ---------- Удалённая работа: квоты и отчёты (дополнение «Удалёнка, отчёты, места»)
+
+export type QuotaSource = 'INDIVIDUAL' | 'GLOBAL' | 'NONE'
+export type ReportStatus = 'NOT_SUBMITTED' | 'SUBMITTED'
+
+export interface QuotaPeriod {
+  from: string
+  to: string
+  used: number
+  limit: number | null
+  unlimited: boolean
+  remaining: number | null
+  source: QuotaSource
+}
+
+export interface QuotaResponse {
+  date: string
+  week: QuotaPeriod
+  month: QuotaPeriod
+}
+
+export interface RemoteReport {
+  id: number | null
+  date: string
+  status: ReportStatus
+  text: string
+  links: string[]
+  remoteDayActive: boolean
+  createdAt: string | null
+  updatedAt: string | null
+}
+
+export interface ManagerRemoteRow {
+  userId: number
+  userName: string
+  date: string
+  reportStatus: ReportStatus
+  report: RemoteReport | null
+}
+
+export interface ManagerRemoteDay {
+  date: string
+  total: number
+  submitted: number
+  rows: ManagerRemoteRow[]
+}
+
+export interface ManagerReportRow {
+  userId: number
+  userName: string
+  date: string
+  text: string
+  links: string[]
+  updatedAt: string | null
+}
+
+export interface UserQuotaRow {
+  userId: number
+  userName: string
+  email: string
+  enabled: boolean
+  individualWeekLimit: number | null
+  individualMonthLimit: number | null
+  week: QuotaPeriod
+  month: QuotaPeriod
+}

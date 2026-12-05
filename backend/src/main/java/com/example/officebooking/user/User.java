@@ -38,6 +38,13 @@ public class User {
     @Column(name = "must_change_password", nullable = false)
     private boolean mustChangePassword = false;
 
+    /** Индивидуальная квота удалённых дней в неделю / месяц; null — действует общее правило. */
+    @Column(name = "remote_week_limit")
+    private Integer remoteWeekLimit;
+
+    @Column(name = "remote_month_limit")
+    private Integer remoteMonthLimit;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

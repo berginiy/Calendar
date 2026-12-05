@@ -8,9 +8,9 @@ import com.example.officebooking.presence.PresenceService;
 import com.example.officebooking.presence.PresenceStatus;
 import com.example.officebooking.presence.PresenceType;
 import com.example.officebooking.presence.RemoteLimitPolicy;
+import com.example.officebooking.remotework.QuotaPolicy.Effective;
+import com.example.officebooking.remotework.RemoteQuotaService;
 import com.example.officebooking.settings.AppSettings;
-import com.example.officebooking.settings.LimitRule;
-import com.example.officebooking.settings.PeriodType;
 import com.example.officebooking.settings.SettingsService;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -46,11 +46,14 @@ public class CalendarService {
     private final PresenceRepository repo;
     private final SettingsService settingsService;
     private final BookingRules rules;
+    private final RemoteQuotaService quotas;
 
-    public CalendarService(PresenceRepository repo, SettingsService settingsService, BookingRules rules) {
+    public CalendarService(PresenceRepository repo, SettingsService settingsService, BookingRules rules,
+                           RemoteQuotaService quotas) {
         this.repo = repo;
         this.settingsService = settingsService;
         this.rules = rules;
+        this.quotas = quotas;
     }
 
     /** Счётчики занятости по датам (без персональных данных). Ключ — дата, значение — активные OFFICE. */
@@ -74,9 +77,9 @@ public class CalendarService {
     public List<CalendarDay> calendar(Long userId, LocalDate from, LocalDate to) {
         PeriodValidator.validate(from, to);
         AppSettings settings = settingsService.current();
-        Map<PeriodType, LimitRule> activeRules = settingsService.activeRules();
-        LimitRule weekRule = activeRules.get(PeriodType.WEEKLY);
-        LimitRule monthRule = activeRules.get(PeriodType.MONTHLY);
+        Effective quota = quotas.effectiveForUser(userId);
+        Integer weekMax = quota.week().max();
+        Integer monthMax = quota.month().max();
         LocalDate today = rules.today();
 
         Map<LocalDate, Long> counts = officeCounts(from, to);
@@ -120,9 +123,9 @@ public class CalendarService {
                 bookReason = free == 0 ? NO_SEATS : null;
                 LocalDate ws = PresenceService.weekStart(d);
                 YearMonth ym = YearMonth.from(d);
-                List<String> violations = RemoteLimitPolicy.violations(
-                        weekRule, weekUsed.getOrDefault(ws, 0L), !today.isBefore(ws) && !today.isAfter(ws.plusDays(6)),
-                        monthRule, monthUsed.getOrDefault(ym, 0L), ym.equals(YearMonth.from(today)));
+                List<String> violations = RemoteLimitPolicy.violationsForLimits(
+                        weekMax, weekUsed.getOrDefault(ws, 0L), !today.isBefore(ws) && !today.isAfter(ws.plusDays(6)),
+                        monthMax, monthUsed.getOrDefault(ym, 0L), ym.equals(YearMonth.from(today)));
                 if (!violations.isEmpty()) {
                     remoteReason = String.join(". ", violations);
                 }

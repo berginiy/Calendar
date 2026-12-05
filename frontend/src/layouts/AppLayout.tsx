@@ -1,7 +1,7 @@
 import { Avatar, Dropdown, Layout, Menu, Space, Tag, Typography } from 'antd'
 import {
   BarChartOutlined, CalendarOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, SettingOutlined,
-  TeamOutlined, UserOutlined, LineChartOutlined, KeyOutlined, IdcardOutlined, CheckSquareOutlined, SwapOutlined,
+  TeamOutlined, UserOutlined, LineChartOutlined, KeyOutlined, IdcardOutlined, CheckSquareOutlined, SwapOutlined, LaptopOutlined,
 } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext'
@@ -19,13 +19,13 @@ export function AppLayout() {
     { key: '/calendar', icon: <CalendarOutlined />, label: 'Календарь' },
     { key: '/team', icon: <TeamOutlined />, label: 'Команда' },
     { key: '/preferences', icon: <SwapOutlined />, label: 'Предпочтения' },
-    { key: '/tasks', icon: <CheckSquareOutlined />, label: 'Мои задачи' },
     { key: '/my-statistics', icon: <LineChartOutlined />, label: 'Моя статистика' },
     ...(isManager
       ? [{
           type: 'group' as const, key: 'manager', label: 'Руководитель',
           children: [
             { key: '/manager/dashboard', icon: <DashboardOutlined />, label: 'Дашборд' },
+            { key: '/manager/remote-work', icon: <LaptopOutlined />, label: 'Удалёнка' },
             { key: '/manager/allocation', icon: <SwapOutlined />, label: 'Распределение' },
             { key: '/manager/tasks', icon: <CheckSquareOutlined />, label: 'Задачи команды' },
             { key: '/manager/analytics', icon: <BarChartOutlined />, label: 'Аналитика' },

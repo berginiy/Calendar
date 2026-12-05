@@ -11,10 +11,10 @@ import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { EmployeesPage } from './features/employees/EmployeesPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
-import { TasksPage } from './features/tasks/TasksPage'
 import { ManagerTasksPage } from './features/tasks/ManagerTasksPage'
 import { PreferencesPage } from './features/preferences/PreferencesPage'
 import { AllocationPage } from './features/allocation/AllocationPage'
+import { ManagerRemoteWorkPage } from './features/remote-work/ManagerRemoteWorkPage'
 
 export function App() {
   return (
@@ -26,11 +26,13 @@ export function App() {
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/team" element={<TeamPage />} />
           <Route path="/my-statistics" element={<MyStatisticsPage />} />
-          <Route path="/tasks" element={<TasksPage />} />
+          {/* задачи теперь открываются из календаря; старые ссылки ведут туда же */}
+          <Route path="/tasks" element={<Navigate to="/calendar" replace />} />
           <Route path="/preferences" element={<PreferencesPage />} />
           <Route element={<ProtectedRoute roles={['MANAGER']} />}>
             <Route path="/manager/dashboard" element={<DashboardPage />} />
             <Route path="/manager/analytics" element={<AnalyticsPage />} />
+            <Route path="/manager/remote-work" element={<ManagerRemoteWorkPage />} />
             <Route path="/manager/tasks" element={<ManagerTasksPage />} />
             <Route path="/manager/allocation" element={<AllocationPage />} />
             <Route path="/manager/reports" element={<ReportsPage />} />

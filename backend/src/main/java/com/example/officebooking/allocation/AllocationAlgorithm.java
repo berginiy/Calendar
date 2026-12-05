@@ -51,11 +51,24 @@ public final class AllocationAlgorithm {
      * @param missedHistory          userId → число ранее неудовлетворённых офисных предпочтений (из подтверждённых запусков)
      * @param initialWeekRemote      userId → (понедельник недели → уже занято удалённых дней)
      * @param initialMonthRemote     userId → (месяц → уже занято удалённых дней)
+     * @param weeklyOverrides / monthlyOverrides индивидуальные квоты сотрудников (userId → максимум дней); у кого они
+     *                               заданы, те заменяют общий weeklyMax / monthlyMax
      */
     public record Params(Policy policy, Integer weeklyMax, Integer monthlyMax, LocalDate today,
                          Map<Long, Integer> missedHistory,
                          Map<Long, Map<LocalDate, Integer>> initialWeekRemote,
-                         Map<Long, Map<YearMonth, Integer>> initialMonthRemote) {}
+                         Map<Long, Map<YearMonth, Integer>> initialMonthRemote,
+                         Map<Long, Integer> weeklyOverrides,
+                         Map<Long, Integer> monthlyOverrides) {
+        /** Без индивидуальных квот: действует только общий лимит. */
+        public Params(Policy policy, Integer weeklyMax, Integer monthlyMax, LocalDate today,
+                      Map<Long, Integer> missedHistory,
+                      Map<Long, Map<LocalDate, Integer>> initialWeekRemote,
+                      Map<Long, Map<YearMonth, Integer>> initialMonthRemote) {
+            this(policy, weeklyMax, monthlyMax, today, missedHistory, initialWeekRemote, initialMonthRemote,
+                    Map.of(), Map.of());
+        }
+    }
 
     public record Decision(Long userId, LocalDate date, PreferenceType preference, Outcome outcome, Source source,
                            String explanation) {}
@@ -176,6 +189,8 @@ public final class AllocationAlgorithm {
     private static final class RemoteState {
         private final Integer weeklyMax;
         private final Integer monthlyMax;
+        private final Map<Long, Integer> weeklyOverrides;
+        private final Map<Long, Integer> monthlyOverrides;
         private final LocalDate today;
         private final Map<Long, Map<LocalDate, Integer>> week = new HashMap<>();
         private final Map<Long, Map<YearMonth, Integer>> month = new HashMap<>();
@@ -183,6 +198,8 @@ public final class AllocationAlgorithm {
         RemoteState(Params p) {
             this.weeklyMax = p.weeklyMax();
             this.monthlyMax = p.monthlyMax();
+            this.weeklyOverrides = p.weeklyOverrides();
+            this.monthlyOverrides = p.monthlyOverrides();
             this.today = p.today();
             p.initialWeekRemote().forEach((u, m) -> week.put(u, new HashMap<>(m)));
             p.initialMonthRemote().forEach((u, m) -> month.put(u, new HashMap<>(m)));
@@ -199,7 +216,9 @@ public final class AllocationAlgorithm {
             int m = month.getOrDefault(userId, Map.of()).getOrDefault(ym, 0);
             boolean weekCurrent = !today.isBefore(ws) && !today.isAfter(ws.plusDays(6));
             boolean monthCurrent = ym.equals(YearMonth.from(today));
-            return RemoteLimitPolicy.violationsForLimits(weeklyMax, w, weekCurrent, monthlyMax, m, monthCurrent);
+            Integer wMax = weeklyOverrides.getOrDefault(userId, weeklyMax);
+            Integer mMax = monthlyOverrides.getOrDefault(userId, monthlyMax);
+            return RemoteLimitPolicy.violationsForLimits(wMax, w, weekCurrent, mMax, m, monthCurrent);
         }
 
         void add(Long userId, LocalDate date) {

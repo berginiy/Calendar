@@ -5,9 +5,9 @@ import com.example.officebooking.common.ApiException;
 import com.example.officebooking.common.PeriodValidator;
 import com.example.officebooking.presence.PresenceDtos.PresenceDto;
 import com.example.officebooking.security.UserPrincipal;
+import com.example.officebooking.remotework.QuotaPolicy.Effective;
+import com.example.officebooking.remotework.RemoteQuotaService;
 import com.example.officebooking.settings.AppSettings;
-import com.example.officebooking.settings.LimitRule;
-import com.example.officebooking.settings.PeriodType;
 import com.example.officebooking.settings.SettingsService;
 import com.example.officebooking.user.User;
 import com.example.officebooking.user.UserRepository;
@@ -19,7 +19,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
-import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,15 +47,17 @@ public class PresenceService {
     private final PresenceRepository repo;
     private final UserRepository users;
     private final SettingsService settingsService;
+    private final RemoteQuotaService quotas;
     private final BookingRules rules;
     private final AuditService audit;
     private final Clock clock;
 
     public PresenceService(PresenceRepository repo, UserRepository users, SettingsService settingsService,
-                           BookingRules rules, AuditService audit, Clock clock) {
+                           RemoteQuotaService quotas, BookingRules rules, AuditService audit, Clock clock) {
         this.repo = repo;
         this.users = users;
         this.settingsService = settingsService;
+        this.quotas = quotas;
         this.rules = rules;
         this.audit = audit;
         this.clock = clock;
@@ -120,7 +121,7 @@ public class PresenceService {
                         "На выбранную дату свободных мест нет (" + occupied + " из " + settings.getOfficeCapacity() + ")");
             }
         } else {
-            checkRemoteLimits(userId, date);
+            checkRemoteLimits(user, date);
         }
 
         PresenceRecord record = new PresenceRecord();
@@ -208,15 +209,17 @@ public class PresenceService {
                 .stream().map(PresenceDto::from).toList();
     }
 
-    private void checkRemoteLimits(Long userId, LocalDate date) {
-        Map<PeriodType, LimitRule> active = settingsService.activeRules();
-        LimitRule weekRule = active.get(PeriodType.WEEKLY);
-        LimitRule monthRule = active.get(PeriodType.MONTHLY);
+    /** Лимиты берутся из действующей квоты сотрудника: индивидуальная настройка важнее общего правила. */
+    private void checkRemoteLimits(User user, LocalDate date) {
+        Long userId = user.getId();
+        Effective quota = quotas.effective(user);
+        Integer weekMax = quota.week().max();
+        Integer monthMax = quota.month().max();
         LocalDate today = rules.today();
 
         long weekUsed = 0;
         boolean weekCurrent = false;
-        if (weekRule != null) {
+        if (weekMax != null) {
             LocalDate from = weekStart(date);
             weekUsed = repo.countByUser_IdAndTypeAndStatusAndPresenceDateBetween(
                     userId, PresenceType.REMOTE, PresenceStatus.ACTIVE, from, from.plusDays(6));
@@ -224,7 +227,7 @@ public class PresenceService {
         }
         long monthUsed = 0;
         boolean monthCurrent = false;
-        if (monthRule != null) {
+        if (monthMax != null) {
             LocalDate from = date.withDayOfMonth(1);
             LocalDate to = date.with(TemporalAdjusters.lastDayOfMonth());
             monthUsed = repo.countByUser_IdAndTypeAndStatusAndPresenceDateBetween(
@@ -232,8 +235,8 @@ public class PresenceService {
             monthCurrent = today.getYear() == date.getYear() && today.getMonth() == date.getMonth();
         }
 
-        List<String> violations = RemoteLimitPolicy.violations(weekRule, weekUsed, weekCurrent,
-                monthRule, monthUsed, monthCurrent);
+        List<String> violations = RemoteLimitPolicy.violationsForLimits(weekMax, weekUsed, weekCurrent,
+                monthMax, monthUsed, monthCurrent);
         if (!violations.isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "REMOTE_LIMIT_EXCEEDED",
                     String.join(". ", violations), violations);

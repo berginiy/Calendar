@@ -204,4 +204,25 @@ class AllocationAlgorithmTest {
         Params p = params(Policy.ROTATION, 1, 4, Map.of(3L, 1));
         assertEquals(AllocationAlgorithm.allocate(List.of(d), p), AllocationAlgorithm.allocate(List.of(d), p));
     }
+
+    @Test
+    void individualWeeklyQuotaOverridesGlobalLimit() {
+        // общий лимит 0 запрещает удалёнку всем, но у сотрудника 1 индивидуальная квота 1 день в неделю
+        Params p = new Params(Policy.ROTATION, 0, null, TODAY, Map.of(), new HashMap<>(), new HashMap<>(),
+                Map.of(1L, 1), Map.of());
+        List<Decision> r = AllocationAlgorithm.allocate(List.of(day(MON, 5, 5,
+                cand(1, PreferenceType.REMOTE, 0), cand(2, PreferenceType.REMOTE, 1))), p);
+        assertEquals(Outcome.REMOTE, find(r, 1, MON).outcome());
+        assertEquals(Outcome.NONE, find(r, 2, MON).outcome());
+    }
+
+    @Test
+    void individualZeroQuotaForbidsRemoteDespiteGenerousGlobalLimit() {
+        Params p = new Params(Policy.ROTATION, 5, null, TODAY, Map.of(), new HashMap<>(), new HashMap<>(),
+                Map.of(2L, 0), Map.of());
+        List<Decision> r = AllocationAlgorithm.allocate(List.of(day(MON, 5, 5,
+                cand(1, PreferenceType.REMOTE, 0), cand(2, PreferenceType.REMOTE, 1))), p);
+        assertEquals(Outcome.REMOTE, find(r, 1, MON).outcome());
+        assertEquals(Outcome.NONE, find(r, 2, MON).outcome());
+    }
 }

@@ -4,13 +4,21 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App as AntApp } from 'antd'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { CalendarPage } from './CalendarPage'
-import { calendarApi, presenceApi } from '../../api/endpoints'
-import type { CalendarDay } from '../../types/api'
+import { calendarApi, presenceApi, remoteWorkApi, tasksApi } from '../../api/endpoints'
+import type { CalendarDay, Task } from '../../types/api'
 
 vi.mock('../../api/endpoints', () => ({
   calendarApi: { get: vi.fn() },
   presenceApi: { book: vi.fn(), remote: vi.fn(), cancelBooking: vi.fn(), cancelRemote: vi.fn() },
+  tasksApi: { range: vi.fn(), day: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), remove: vi.fn() },
+  remoteWorkApi: { quota: vi.fn(), report: vi.fn(), createReport: vi.fn(), updateReport: vi.fn() },
 }))
+
+const task = (date: string, status: Task['status'], id = 1): Task => ({
+  id, title: `Задача ${id}`, description: null, assigneeId: 1, assigneeName: 'Я', createdById: 1, createdByName: 'Я',
+  taskDate: date, dueTime: null, priority: 'NORMAL', status, createdAt: '', updatedAt: '',
+  canEdit: true, canDelete: true, canChangeStatus: true,
+})
 
 const day = (n: number, over: Partial<CalendarDay> = {}): CalendarDay => ({
   date: `2026-11-${String(n).padStart(2, '0')}`, workingDay: true, capacity: 10, occupied: 7, free: 3,
@@ -26,7 +34,16 @@ function renderPage() {
   )
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(tasksApi.range).mockResolvedValue([])
+  const period = { from: '2026-11-23', to: '2026-11-29', used: 1, limit: 2, unlimited: false, remaining: 1 }
+  vi.mocked(remoteWorkApi.quota).mockResolvedValue({
+    date: '2026-11-25',
+    week: { ...period, source: 'INDIVIDUAL' },
+    month: { ...period, from: '2026-11-01', to: '2026-11-30', used: 3, limit: 8, remaining: 5, source: 'GLOBAL' },
+  })
+})
 
 describe('CalendarPage', () => {
   it('показывает занятость, «мест нет» и мой статус', async () => {
@@ -83,5 +100,54 @@ describe('CalendarPage', () => {
     renderPage()
     expect(await screen.findByText(/Нет связи с сервером/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument()
+  })
+
+  it('показывает счётчик задач в ячейке дня', async () => {
+    vi.mocked(calendarApi.get).mockResolvedValue([day(2)])
+    vi.mocked(tasksApi.range).mockResolvedValue([task('2026-11-02', 'DONE', 1), task('2026-11-02', 'TODO', 2)])
+    renderPage()
+    expect(await screen.findByText('Задачи: 1/2')).toBeInTheDocument()
+  })
+
+  it('задачи дня открываются во вкладке окна дня, а не на отдельной странице', async () => {
+    vi.mocked(calendarApi.get).mockResolvedValue([day(2)])
+    vi.mocked(tasksApi.range).mockResolvedValue([task('2026-11-02', 'TODO', 5)])
+    vi.mocked(tasksApi.day).mockResolvedValue({
+      date: '2026-11-02', tasks: [task('2026-11-02', 'TODO', 5)],
+      progress: { total: 1, done: 0, inProgress: 0, todo: 1, percent: 0 },
+    })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /Офис: 7 \/ 10/ }))
+    await userEvent.click(await screen.findByRole('tab', { name: /Задачи \(1\)/ }))
+    expect(await screen.findByText('Задача 5')).toBeInTheDocument()
+    expect(tasksApi.day).toHaveBeenCalledWith('2026-11-02')
+  })
+
+  it('показывает квоту удалённой работы', async () => {
+    vi.mocked(calendarApi.get).mockResolvedValue([day(2)])
+    renderPage()
+    expect(await screen.findByText('1 из 2, осталось 1 (индивидуальная квота)')).toBeInTheDocument()
+    expect(screen.getByText('3 из 8, осталось 5 (общее правило)')).toBeInTheDocument()
+  })
+
+  it('у дня без удалённой работы вкладки «Отчёт» нет', async () => {
+    vi.mocked(calendarApi.get).mockResolvedValue([day(2)])
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /Офис: 7 \/ 10/ }))
+    expect(await screen.findByRole('tab', { name: 'Присутствие' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Отчёт' })).not.toBeInTheDocument()
+  })
+
+  it('у удалённого дня есть вкладка «Отчёт»', async () => {
+    vi.mocked(calendarApi.get).mockResolvedValue([day(3, { myStatus: 'REMOTE', myRecordId: 7, canCancel: true })])
+    vi.mocked(remoteWorkApi.report).mockResolvedValue({
+      id: null, date: '2026-11-03', status: 'NOT_SUBMITTED', text: '', links: [], remoteDayActive: true,
+      createdAt: null, updatedAt: null,
+    })
+    renderPage()
+    await userEvent.click(await screen.findByRole('button', { name: /Офис: 7 \/ 10/ }))
+    await userEvent.click(await screen.findByRole('tab', { name: 'Отчёт' }))
+    expect(await screen.findByText('Отчёт не заполнен')).toBeInTheDocument()
+    expect(remoteWorkApi.report).toHaveBeenCalledWith('2026-11-03')
   })
 })

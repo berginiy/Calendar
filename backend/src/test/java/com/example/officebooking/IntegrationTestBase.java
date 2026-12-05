@@ -42,6 +42,7 @@ public abstract class IntegrationTestBase {
         jdbc.update("delete from allocation_runs");
         jdbc.update("delete from work_preferences");
         jdbc.update("delete from daily_tasks");
+        jdbc.update("delete from remote_work_reports");
         jdbc.update("delete from audit_log");
         jdbc.update("delete from presence_records");
         jdbc.update("update app_settings set office_capacity = 10, allow_same_day_booking = false, "
@@ -50,6 +51,7 @@ public abstract class IntegrationTestBase {
                 + "allocation_enabled = false, allocation_policy = 'ROTATION', preference_deadline_hours = 24");
         jdbc.update("update limit_rules set max_days = 1, enabled = true, updated_by_user_id = null where period_type = 'WEEKLY'");
         jdbc.update("update limit_rules set max_days = 4, enabled = true, updated_by_user_id = null where period_type = 'MONTHLY'");
+        jdbc.update("update users set remote_week_limit = null, remote_month_limit = null");
         jdbc.update("delete from users where email like 'it-%'");
     }
 
