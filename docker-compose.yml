@@ -1,23 +1,45 @@
-# Локальная PostgreSQL для разработки.
-# Запуск: docker compose up -d   (переменные берутся из .env в корне проекта)
 services:
   db:
     image: postgres:16-alpine
     container_name: office-booking-db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-office_booking}
       POSTGRES_USER: ${DB_USERNAME:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Задайте DB_PASSWORD в файле .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env file}
       TZ: UTC
     ports:
-      - "127.0.0.1:5432:5432"
+      # Keep PostgreSQL accessible from this computer only.
+      - "127.0.0.1:5433:5432"
     volumes:
       - office-booking-pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-postgres} -d ${POSTGRES_DB:-office_booking}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20
+      start_period: 5s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: office-booking-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SERVER_PORT: 8080
+      # Inside Docker, connect to the service name "db", not localhost.
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-office_booking}
+      DB_USERNAME: ${DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the root .env file}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   office-booking-pgdata:

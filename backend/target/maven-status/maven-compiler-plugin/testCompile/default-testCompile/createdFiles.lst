@@ -1,0 +1,16 @@
+com\example\officebooking\QuotaPolicyTest.class
+com\example\officebooking\AllocationAlgorithmTest.class
+com\example\officebooking\allocation\CsvCellTest.class
+com\example\officebooking\AnalyticsCalculatorTest.class
+com\example\officebooking\ManagerPresenceIntegrationTest.class
+com\example\officebooking\AllocationConcurrencyTest.class
+com\example\officebooking\ApiIntegrationTest.class
+com\example\officebooking\ReportLinksTest.class
+com\example\officebooking\Stage1IntegrationTest.class
+com\example\officebooking\AllocationIntegrationTest.class
+com\example\officebooking\ConcurrencyIntegrationTest.class
+com\example\officebooking\RemoteLimitPolicyTest.class
+com\example\officebooking\RemoteWorkIntegrationTest.class
+com\example\officebooking\BookingRulesTest.class
+com\example\officebooking\TasksIntegrationTest.class
+com\example\officebooking\IntegrationTestBase.class
