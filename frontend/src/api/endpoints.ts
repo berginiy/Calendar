@@ -73,6 +73,9 @@ export const managerApi = {
   remoteQuotas: () => api.get<UserQuotaRow[]>('/manager/remote-work/quotas').then((r) => r.data),
   saveRemoteQuota: (userId: number, body: { weekLimit: number | null; monthLimit: number | null }) =>
     api.put<UserQuotaRow>(`/manager/remote-work/quotas/${userId}`, body).then((r) => r.data),
+  setPresence: (body: { userId: number; date: string; status: 'OFFICE' | 'REMOTE' | 'NONE' }) =>
+    api.put<{ userId: number; date: string; status: 'OFFICE' | 'REMOTE' | 'NONE'; recordId: number | null }>(
+      '/manager/presence', body).then((r) => r.data),
   limitRules: () => api.get<LimitRule[]>('/manager/limit-rules').then((r) => r.data),
   saveLimitRules: (rules: LimitRule[]) => api.put<LimitRule[]>('/manager/limit-rules', rules).then((r) => r.data),
 }

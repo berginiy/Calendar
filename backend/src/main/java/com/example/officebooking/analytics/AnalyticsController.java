@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Только для MANAGER (защищено маской /api/manager/** в SecurityConfig). */
 @RestController
 @RequestMapping("/api/manager/analytics")
 public class AnalyticsController {

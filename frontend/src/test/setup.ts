@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom/vitest'
 
-// antd использует matchMedia, которого нет в jsdom
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: (query: string) => ({

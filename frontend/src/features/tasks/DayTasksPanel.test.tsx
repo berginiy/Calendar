@@ -78,15 +78,23 @@ describe('DayTasksPanel', () => {
     expect(tasksApi.create).not.toHaveBeenCalled()
   })
 
-  it('задачу, назначенную руководителем, нельзя править и удалять, но можно отмечать', async () => {
+  it('задачу, назначенную руководителем, сотрудник может править, удалять и отмечать', async () => {
     vi.mocked(tasksApi.day).mockResolvedValue(day([
-      task(3, { createdById: 99, createdByName: 'Руководитель', canEdit: false, canDelete: false }),
+      task(3, { createdById: 99, createdByName: 'Руководитель' }),
     ]))
     renderPanel()
     expect(await screen.findByText('Назначил: Руководитель')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Изменить' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Удалить' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Выполнено: Задача 3' })).toBeEnabled()
+  })
+
+  it('кнопки действий зависят от прав, которые вернул сервер', async () => {
+    vi.mocked(tasksApi.day).mockResolvedValue(day([task(4, { canEdit: false, canDelete: false })]))
+    renderPanel()
+    expect(await screen.findByText('Задача 4')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Изменить' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Удалить' })).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: 'Выполнено: Задача 3' })).toBeEnabled()
   })
 
   it('показывает ошибку загрузки с повтором', async () => {

@@ -16,4 +16,14 @@ public final class PresenceDtos {
                     r.getCreatedAt(), r.getCancelledAt());
         }
     }
+
+    /** Статус сотрудника на дату, который задаёт руководитель; NONE — снять отметку. */
+    public enum PresenceMark { OFFICE, REMOTE, NONE }
+
+    public record SetPresenceRequest(
+            @NotNull(message = "Укажите сотрудника") Long userId,
+            @NotNull(message = "Укажите дату") LocalDate date,
+            @NotNull(message = "Укажите статус") PresenceMark status) {}
+
+    public record PresenceMarkDto(Long userId, LocalDate date, PresenceMark status, Long recordId) {}
 }

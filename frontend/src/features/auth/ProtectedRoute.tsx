@@ -3,7 +3,6 @@ import { Link, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import type { Role } from '../../types/api'
 
-/** Защита маршрутов на клиенте. Настоящая проверка прав выполняется на backend. */
 export function ProtectedRoute({ roles }: { roles?: Role[] }) {
   const { user, loading } = useAuth()
   const location = useLocation()
@@ -14,7 +13,6 @@ export function ProtectedRoute({ roles }: { roles?: Role[] }) {
   if (!user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
   }
-  // временный пароль нужно сменить до любой другой работы (backend тоже блокирует остальные запросы)
   if (user.mustChangePassword && location.pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />
   }

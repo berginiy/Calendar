@@ -11,10 +11,9 @@ import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { EmployeesPage } from './features/employees/EmployeesPage'
 import { ReportsPage } from './features/reports/ReportsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
-import { ManagerTasksPage } from './features/tasks/ManagerTasksPage'
-import { PreferencesPage } from './features/preferences/PreferencesPage'
-import { AllocationPage } from './features/allocation/AllocationPage'
 import { ManagerRemoteWorkPage } from './features/remote-work/ManagerRemoteWorkPage'
+import { StatsHubPage, TeamHubPage } from './features/hub/HubPages'
+import { ManagerControlPage } from './features/manager-control/ManagerControlPage'
 
 export function App() {
   return (
@@ -28,13 +27,16 @@ export function App() {
           <Route path="/my-statistics" element={<MyStatisticsPage />} />
           {/* задачи теперь открываются из календаря; старые ссылки ведут туда же */}
           <Route path="/tasks" element={<Navigate to="/calendar" replace />} />
-          <Route path="/preferences" element={<PreferencesPage />} />
+          <Route path="/preferences" element={<Navigate to="/calendar" replace />} />
           <Route element={<ProtectedRoute roles={['MANAGER']} />}>
             <Route path="/manager/dashboard" element={<DashboardPage />} />
             <Route path="/manager/analytics" element={<AnalyticsPage />} />
             <Route path="/manager/remote-work" element={<ManagerRemoteWorkPage />} />
-            <Route path="/manager/tasks" element={<ManagerTasksPage />} />
-            <Route path="/manager/allocation" element={<AllocationPage />} />
+            <Route path="/manager/tasks" element={<Navigate to="/manager/control" replace />} />
+            <Route path="/manager/control" element={<ManagerControlPage />} />
+            <Route path="/manager/team" element={<TeamHubPage />} />
+            <Route path="/manager/stats" element={<StatsHubPage />} />
+            <Route path="/manager/allocation" element={<Navigate to="/manager/control" replace />} />
             <Route path="/manager/reports" element={<ReportsPage />} />
             <Route path="/manager/employees" element={<EmployeesPage />} />
             <Route path="/manager/settings" element={<SettingsPage />} />

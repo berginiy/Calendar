@@ -9,7 +9,6 @@ interface AuthState {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   logout: () => void
-  /** Вызывается после успешной смены пароля: снимает флаг принудительной смены. */
   passwordChanged: () => void
 }
 
@@ -23,7 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     tokenStorage.clear()
     setUser(null)
-    queryClient.clear() // не оставляем данные предыдущего пользователя в кэше
+    queryClient.clear() 
   }, [queryClient])
 
   useEffect(() => {

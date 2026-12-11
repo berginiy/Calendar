@@ -3,7 +3,10 @@ package com.example.officebooking.presence;
 import com.example.officebooking.audit.AuditService;
 import com.example.officebooking.common.ApiException;
 import com.example.officebooking.common.PeriodValidator;
+import com.example.officebooking.notification.NotificationService;
 import com.example.officebooking.presence.PresenceDtos.PresenceDto;
+import com.example.officebooking.presence.PresenceDtos.PresenceMark;
+import com.example.officebooking.presence.PresenceDtos.PresenceMarkDto;
 import com.example.officebooking.security.UserPrincipal;
 import com.example.officebooking.remotework.QuotaPolicy.Effective;
 import com.example.officebooking.remotework.RemoteQuotaService;
@@ -17,6 +20,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -50,23 +54,26 @@ public class PresenceService {
     private final RemoteQuotaService quotas;
     private final BookingRules rules;
     private final AuditService audit;
+    private final NotificationService notifications;
     private final Clock clock;
 
     public PresenceService(PresenceRepository repo, UserRepository users, SettingsService settingsService,
-                           RemoteQuotaService quotas, BookingRules rules, AuditService audit, Clock clock) {
+                           RemoteQuotaService quotas, BookingRules rules, AuditService audit,
+                           NotificationService notifications, Clock clock) {
         this.repo = repo;
         this.users = users;
         this.settingsService = settingsService;
         this.quotas = quotas;
         this.rules = rules;
         this.audit = audit;
+        this.notifications = notifications;
         this.clock = clock;
     }
 
     @Transactional
     public PresenceDto create(Long userId, LocalDate date, PresenceType type) {
         return createInternal(userId, date, type, userId,
-                type == PresenceType.OFFICE ? "BOOKING_CREATED" : "REMOTE_DAY_CREATED", "date=" + date);
+                type == PresenceType.OFFICE ? "BOOKING_CREATED" : "REMOTE_DAY_CREATED", "date=" + date, false);
     }
 
     /**
@@ -77,11 +84,11 @@ public class PresenceService {
     public PresenceDto createForAllocation(Long userId, LocalDate date, PresenceType type, Long actorId, Long runId) {
         return createInternal(userId, date, type, actorId,
                 type == PresenceType.OFFICE ? "ALLOCATION_BOOKING_CREATED" : "ALLOCATION_REMOTE_DAY_CREATED",
-                "date=" + date + ", allocationRunId=" + runId + ", userId=" + userId);
+                "date=" + date + ", allocationRunId=" + runId + ", userId=" + userId, false);
     }
 
     private PresenceDto createInternal(Long userId, LocalDate date, PresenceType type, Long actorId,
-                                       String auditAction, String auditDetails) {
+                                       String auditAction, String auditDetails, boolean forceSameDay) {
         User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Пользователь не найден"));
 
         advisoryLock(USER_LOCK_NAMESPACE + userId);
@@ -92,7 +99,7 @@ public class PresenceService {
         }
         AppSettings settings = settingsService.lockedForBooking();
 
-        rules.unavailableReason(date, settings.isAllowSameDayBooking(), settings.workingDaysSet())
+        rules.unavailableReason(date, forceSameDay || settings.isAllowSameDayBooking(), settings.workingDaysSet())
                 .ifPresent(reason -> {
                     throw ApiException.conflict("DATE_NOT_AVAILABLE", reason);
                 });
@@ -138,6 +145,66 @@ public class PresenceService {
 
         audit.log(actorId, auditAction, type.name(), record.getId(), auditDetails);
         return PresenceDto.from(record);
+    }
+
+    /**
+     * Руководитель задаёт статус сотрудника на дату: офис, удалённо или «не отмечено».
+     * Действуют все обычные проверки записи (вместимость, квота сотрудника, рабочий день, прошедшие даты,
+     * отключённая учётная запись); отличия — срок отмены не применяется и можно отмечать сегодняшний день.
+     * Если на дату уже есть другая запись, она отменяется в той же транзакции: при отказе новой записи
+     * (например, мест нет) отмена откатывается, и сотрудник не остаётся без отметки.
+     */
+    @Transactional
+    public PresenceMarkDto setByManager(UserPrincipal actor, Long userId, LocalDate date, PresenceMark mark) {
+        User user = users.findById(userId).orElseThrow(() -> ApiException.notFound("Сотрудник не найден"));
+        advisoryLock(USER_LOCK_NAMESPACE + userId);
+        em.refresh(user);
+        if (!user.isEnabled()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "Учётная запись сотрудника отключена");
+        }
+
+        PresenceType wanted = switch (mark) {
+            case OFFICE -> PresenceType.OFFICE;
+            case REMOTE -> PresenceType.REMOTE;
+            case NONE -> null;
+        };
+        PresenceRecord existing = repo.findByUser_IdAndPresenceDateAndStatus(userId, date, PresenceStatus.ACTIVE).orElse(null);
+        if (existing != null && existing.getType() == wanted) {
+            return new PresenceMarkDto(userId, date, mark, existing.getId());
+        }
+        if (existing == null && wanted == null) {
+            return new PresenceMarkDto(userId, date, PresenceMark.NONE, null);
+        }
+
+        if (existing != null) {
+            existing.setStatus(PresenceStatus.CANCELLED);
+            existing.setCancelledAt(Instant.now(clock));
+            existing.setCancelledByUserId(actor.id());
+            // сразу в БД: частичный уникальный индекс не должен видеть две активные записи на одну дату
+            repo.saveAndFlush(existing);
+            audit.log(actor.id(),
+                    existing.getType() == PresenceType.OFFICE ? "ADMIN_CANCELLED_BOOKING" : "ADMIN_CANCELLED_REMOTE_DAY",
+                    existing.getType().name(), existing.getId(), "date=" + date + ", ownerUserId=" + userId);
+        }
+
+        Long recordId = null;
+        if (wanted != null) {
+            PresenceDto created = createInternal(userId, date, wanted, actor.id(),
+                    wanted == PresenceType.OFFICE ? "ADMIN_SET_BOOKING" : "ADMIN_SET_REMOTE_DAY",
+                    "date=" + date + ", userId=" + userId, true);
+            recordId = created.id();
+        }
+
+        if (!userId.equals(actor.id())) {
+            String text = switch (mark) {
+                case OFFICE -> "В офисе";
+                case REMOTE -> "Удалённо";
+                case NONE -> "Отметка снята";
+            };
+            notifications.notify(userId, "PRESENCE_SET_BY_MANAGER",
+                    "Руководитель изменил вашу отметку на " + date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy")), text);
+        }
+        return new PresenceMarkDto(userId, date, mark, recordId);
     }
 
     @Transactional

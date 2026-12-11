@@ -8,6 +8,7 @@ import dayjs from 'dayjs'
 import 'dayjs/locale/ru'
 import { App } from './App'
 import { AuthProvider } from './features/auth/AuthContext'
+import { appTheme } from './theme'
 import './styles/app.css'
 
 dayjs.locale('ru')
@@ -18,7 +19,7 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <ConfigProvider locale={ruRU}>
+    <ConfigProvider locale={ruRU} theme={appTheme}>
       <AntApp>
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App as AntApp } from 'antd'
@@ -53,9 +53,11 @@ describe('CalendarPage', () => {
       day(4, { myStatus: 'REMOTE', myRecordId: 1, canCancel: true }),
     ])
     renderPage()
-    expect((await screen.findAllByText('Офис: 7 / 10, свободно: 3')).length).toBeGreaterThan(0)
-    expect(screen.getByText('Офис: 10 / 10, мест нет')).toBeInTheDocument()
-    expect(screen.getByText('Мой статус: Удалённо')).toBeInTheDocument()
+    expect((await screen.findAllByText('Свободно 3 из 10')).length).toBeGreaterThan(0)
+    const full = screen.getByRole('button', { name: /мест нет/i })
+    expect(within(full).getByText('Мест нет')).toBeInTheDocument()
+    const mine = screen.getByRole('button', { name: /Мой статус: Удалённо/ })
+    expect(within(mine).getByText('Удалённо')).toBeInTheDocument()
   })
 
   it('создаёт бронирование и показывает подтверждение', async () => {
@@ -106,7 +108,7 @@ describe('CalendarPage', () => {
     vi.mocked(calendarApi.get).mockResolvedValue([day(2)])
     vi.mocked(tasksApi.range).mockResolvedValue([task('2026-11-02', 'DONE', 1), task('2026-11-02', 'TODO', 2)])
     renderPage()
-    expect(await screen.findByText('Задачи: 1/2')).toBeInTheDocument()
+    expect(await screen.findByText('Задачи 1/2')).toBeInTheDocument()
   })
 
   it('задачи дня открываются во вкладке окна дня, а не на отдельной странице', async () => {

@@ -6,3 +6,7 @@ $env:BOOTSTRAP_MANAGER_EMAIL = "manager@example.com"
 $env:BOOTSTRAP_MANAGER_PASSWORD = "Manager#12345"
 $env:APP_DEMO_DATA = "true"
 $env:APP_DEMO_PASSWORD = "Employee#12345"
+
+Write-Host "JWT_SECRET length:" $env:JWT_SECRET.Length
+
+mvn clean spring-boot:run

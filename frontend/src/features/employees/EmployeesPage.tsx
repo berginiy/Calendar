@@ -28,7 +28,6 @@ export function EmployeesPage() {
 
   const reload = () => {
     queryClient.invalidateQueries({ queryKey: ['employees'] })
-    // состав сотрудников и записи влияют на календарь, дашборд и командный календарь
     for (const k of ['calendar', 'dashboard', 'team', 'manager-users']) queryClient.invalidateQueries({ queryKey: [k] })
   }
   const fail = (e: unknown) => message.error(errorMessage(e))
@@ -117,36 +116,42 @@ export function EmployeesPage() {
         <Table<Employee> rowKey="id" loading={isLoading} dataSource={data?.content ?? []} scroll={{ x: true }}
           locale={{ emptyText: 'Сотрудники не найдены' }}
           onChange={(p) => { setPage((p.current ?? 1) - 1); setSize(p.pageSize ?? 20) }}
-          pagination={{ current: page + 1, pageSize: size, total: data?.totalElements ?? 0,
-            showSizeChanger: true, showTotal: (t) => `Всего: ${t}` }}
+          pagination={{
+            current: page + 1, pageSize: size, total: data?.totalElements ?? 0,
+            showSizeChanger: true, showTotal: (t) => `Всего: ${t}`
+          }}
           columns={[
             { title: 'Сотрудник', render: (_, e) => `${e.lastName} ${e.firstName}` },
             { title: 'Email', dataIndex: 'email' },
             { title: 'Роль', dataIndex: 'role', render: (r: Role) => <Tag color={r === 'MANAGER' ? 'gold' : 'default'}>{ROLE_LABEL[r]}</Tag> },
-            { title: 'Статус', render: (_, e) => (
-              <Space size={4} wrap>
-                {e.enabled ? <Tag color="green">Активен</Tag> : <Tag color="red">Отключён</Tag>}
-                {e.mustChangePassword && <Tag color="orange">Временный пароль</Tag>}
-              </Space>) },
+            {
+              title: 'Статус', render: (_, e) => (
+                <Space size={4} wrap>
+                  {e.enabled ? <Tag color="green">Активен</Tag> : <Tag color="red">Отключён</Tag>}
+                  {e.mustChangePassword && <Tag color="orange">Временный пароль</Tag>}
+                </Space>)
+            },
             { title: 'Создан', dataIndex: 'createdAt', render: formatDateTime },
-            { title: 'Действия', key: 'actions', render: (_, e) => (
-              <Space wrap size={4}>
-                <Button size="small" onClick={() => openEditor(e)}>Изменить</Button>
-                <Popconfirm title="Сбросить пароль?" description="Будет создан новый временный пароль. Старый перестанет работать."
-                  okText="Сбросить" cancelText="Назад" onConfirm={() => reset.mutate(e)}>
-                  <Button size="small">Сбросить пароль</Button>
-                </Popconfirm>
-                {e.enabled ? (
-                  <Popconfirm title="Отключить сотрудника?"
-                    description="Он не сможет войти, а все его будущие записи будут отменены. История сохранится."
-                    okText="Отключить" okButtonProps={{ danger: true }} cancelText="Назад"
-                    onConfirm={() => deactivate.mutate(e.id)}>
-                    <Button size="small" danger>Отключить</Button>
+            {
+              title: 'Действия', key: 'actions', render: (_, e) => (
+                <Space wrap size={4}>
+                  <Button size="small" onClick={() => openEditor(e)}>Изменить</Button>
+                  <Popconfirm title="Сбросить пароль?" description="Будет создан новый временный пароль. Старый перестанет работать."
+                    okText="Сбросить" cancelText="Назад" onConfirm={() => reset.mutate(e)}>
+                    <Button size="small">Сбросить пароль</Button>
                   </Popconfirm>
-                ) : (
-                  <Button size="small" onClick={() => activate.mutate(e.id)}>Включить</Button>
-                )}
-              </Space>) },
+                  {e.enabled ? (
+                    <Popconfirm title="Отключить сотрудника?"
+                      description="Он не сможет войти, а все его будущие записи будут отменены. История сохранится."
+                      okText="Отключить" okButtonProps={{ danger: true }} cancelText="Назад"
+                      onConfirm={() => deactivate.mutate(e.id)}>
+                      <Button size="small" danger>Отключить</Button>
+                    </Popconfirm>
+                  ) : (
+                    <Button size="small" onClick={() => activate.mutate(e.id)}>Включить</Button>
+                  )}
+                </Space>)
+            },
           ]} />
       </Card>
 

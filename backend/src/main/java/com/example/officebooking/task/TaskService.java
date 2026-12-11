@@ -77,15 +77,17 @@ public class TaskService {
         return toDto(t, userId, false);
     }
 
+    /** Исполнитель полностью управляет своими задачами, в том числе назначенными руководителем. */
     @Transactional
     public TaskDto update(Long userId, Long id, TaskRequest req) {
         DailyTask t = ownTask(userId, id);
-        if (!t.getCreatedBy().getId().equals(userId)) {
-            throw ApiException.forbidden("Задачу, назначенную руководителем, можно только отмечать выполненной");
-        }
         validateDate(req.taskDate());
         fill(t, req.title(), req.description(), req.taskDate(), req.dueTime(), req.priority());
         t.setUpdatedAt(Instant.now(clock));
+        if (!t.getCreatedBy().getId().equals(userId)) {
+            // правку задачи, поставленной руководителем, оставляем в журнале
+            audit.log(userId, "TASK_EDITED_BY_ASSIGNEE", "DailyTask", t.getId(), describe(t));
+        }
         return toDto(t, userId, false);
     }
 
@@ -101,7 +103,7 @@ public class TaskService {
     public void delete(Long userId, Long id) {
         DailyTask t = ownTask(userId, id);
         if (!t.getCreatedBy().getId().equals(userId)) {
-            throw ApiException.forbidden("Задачу, назначенную руководителем, удалить нельзя");
+            audit.log(userId, "TASK_DELETED_BY_ASSIGNEE", "DailyTask", t.getId(), describe(t));
         }
         repo.delete(t);
     }
@@ -254,8 +256,9 @@ public class TaskService {
 
     /** viewerId == null — просмотр руководителем (все права). */
     private TaskDto toDto(DailyTask t, Long viewerId, boolean manager) {
-        boolean creator = viewerId != null && t.getCreatedBy().getId().equals(viewerId);
-        boolean edit = manager || creator;
+        // исполнитель управляет своей задачей независимо от того, кто её создал
+        boolean assignee = viewerId != null && t.getAssignee().getId().equals(viewerId);
+        boolean edit = manager || assignee;
         return new TaskDto(t.getId(), t.getTitle(), t.getDescription(), t.getAssignee().getId(),
                 t.getAssignee().fullName(), t.getCreatedBy().getId(), t.getCreatedBy().fullName(), t.getTaskDate(),
                 t.getDueTime(), t.getPriority(), t.getStatus(), t.getCreatedAt(), t.getUpdatedAt(), edit, edit, true);

@@ -98,7 +98,7 @@ class TasksIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void managerAssignedTaskCanOnlyChangeStatusForEmployee() throws Exception {
+    void employeeHasFullControlOverTaskAssignedByManager() throws Exception {
         User emp = newUser("Assigned", Role.EMPLOYEE);
         String t = token(emp);
         LocalDate d = futureMonday();
@@ -108,14 +108,19 @@ class TasksIntegrationTest extends IntegrationTestBase {
 
         JsonNode mine = body(mvc.perform(get("/api/tasks?date=" + d).header("Authorization", t)).andReturn())
                 .get("tasks").get(0);
-        assertThat(mine.get("canEdit").asBoolean()).isFalse();
+        assertThat(mine.get("canEdit").asBoolean()).isTrue();
+        assertThat(mine.get("canDelete").asBoolean()).isTrue();
         assertThat(mine.get("canChangeStatus").asBoolean()).isTrue();
 
         mvc.perform(patch("/api/tasks/" + id + "/status").header("Authorization", t)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"IN_PROGRESS\"}")).andExpect(status().isOk());
         mvc.perform(put("/api/tasks/" + id).header("Authorization", t).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"Переименовал\",\"taskDate\":\"" + d + "\"}")).andExpect(status().isForbidden());
-        mvc.perform(delete("/api/tasks/" + id).header("Authorization", t)).andExpect(status().isForbidden());
+                .content("{\"title\":\"Переименовал\",\"taskDate\":\"" + d + "\"}")).andExpect(status().isOk());
+        mvc.perform(delete("/api/tasks/" + id).header("Authorization", t)).andExpect(status().isNoContent());
+
+        // действия над задачей руководителя остаются в журнале
+        assertThat(jdbc.queryForObject("select count(*) from audit_log where action in "
+                + "('TASK_EDITED_BY_ASSIGNEE', 'TASK_DELETED_BY_ASSIGNEE')", Integer.class)).isEqualTo(2);
     }
 
     @Test

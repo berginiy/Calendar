@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/office_booking
+    username: postgres
+    password: altyn297009
+
+app:
+  demo-data: true

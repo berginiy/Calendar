@@ -9,6 +9,8 @@ import type { CalendarDay } from '../../types/api'
 import { DATE_FMT, describeDay, formatDate, todayBishkek, type DayTone } from '../../utils/format'
 import { DayTasksPanel } from '../tasks/DayTasksPanel'
 import { RemoteQuotaCard } from '../remote-work/RemoteQuotaCard'
+import { DeskMeter } from '../../components/DeskMeter'
+import { TodayCard } from './TodayCard'
 import { RemoteReportPanel } from '../remote-work/RemoteReportPanel'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -52,6 +54,14 @@ export function CalendarPage() {
     }
     return map
   }, [tasksQuery.data])
+
+  // карточка «Сегодня» живёт отдельным запросом: она нужна, даже когда открыт другой месяц
+  const today = todayBishkek()
+  const todayQuery = useQuery({
+    queryKey: ['calendar', today, today],
+    queryFn: () => calendarApi.get(today, today),
+  })
+  const todayDay = todayQuery.data?.find((d) => d.date === today)
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['calendar'] })
@@ -109,6 +119,12 @@ export function CalendarPage() {
         </Space>
       </Space>
 
+      <TodayCard day={todayDay} loading={todayQuery.isLoading} busy={run.isPending}
+        onBook={(d) => run.mutate({ kind: 'book', day: d })}
+        onRemote={(d) => run.mutate({ kind: 'remote', day: d })}
+        onCancel={(d) => run.mutate({ kind: 'cancel', day: d })}
+        onReport={(d) => { setTab('report'); setSelected(d) }} />
+
       <RemoteQuotaCard />
 
       <div className="cal-legend" aria-label="Обозначения">
@@ -130,13 +146,23 @@ export function CalendarPage() {
             const v = describeDay(d)
             const tk = tasksByDate.get(d.date)
             return (
-              <button key={d.date} type="button" className={`cal-cell tone-${v.tone}`}
+              <button key={d.date} type="button" className={`cal-cell tone-${v.tone}${d.date === today ? ' is-today' : ''}${d.date < today ? ' is-past' : ''}`}
                 onClick={() => setSelected(d)}
                 aria-label={`${formatDate(d.date)}. ${v.officeText}. ${v.statusText ?? TONE_LABEL[v.tone]}${tk ? `. Задачи: выполнено ${tk.done} из ${tk.total}` : ''}`}>
-                <span className="num">{dayjs(d.date).date()}</span>
-                <span className="line">{v.officeText}</span>
-                {v.statusText && <span className="line"><b>{v.statusText}</b></span>}
-                {tk && <span className="line task-line">Задачи: {tk.done}/{tk.total}</span>}
+                <span className="cell-top">
+                  <span className="num">{dayjs(d.date).date()}</span>
+                  {d.myStatus === 'OFFICE' && <span className="chip chip-office">В офисе</span>}
+                  {d.myStatus === 'REMOTE' && <span className="chip chip-remote">Удалённо</span>}
+                </span>
+                {d.workingDay && (
+                  <>
+                    <DeskMeter occupied={d.occupied} capacity={d.capacity}
+                      level={d.free === 0 ? 'full' : d.occupancyLevel === 'ALMOST_FULL' ? 'almost' : 'free'} />
+                    <span className="line line-long">{d.free > 0 ? `Свободно ${d.free} из ${d.capacity}` : 'Мест нет'}</span>
+                    <span className="line line-short" aria-hidden="true">{d.free} св.</span>
+                  </>
+                )}
+                {tk && <span className="line task-line">Задачи {tk.done}/{tk.total}</span>}
               </button>
             )
           })}
@@ -163,7 +189,8 @@ export function CalendarPage() {
       <Modal open={!!current} onCancel={() => setSelected(null)} footer={null} width={640}
         title={current ? formatDate(current.date) : ''} destroyOnClose>
         {current && (
-          <Tabs activeKey={tab === 'report' && current.myStatus !== 'REMOTE' ? 'presence' : tab} onChange={(k) => setTab(k as 'presence' | 'tasks' | 'report')}
+          <Tabs activeKey={tab === 'report' && current.myStatus !== 'REMOTE' ? 'presence' : tab}
+            onChange={(k) => setTab(k as 'presence' | 'tasks' | 'report')}
             items={[
               {
                 key: 'presence',

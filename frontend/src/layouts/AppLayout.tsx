@@ -1,41 +1,55 @@
-import { Avatar, Dropdown, Layout, Menu, Space, Tag, Typography } from 'antd'
+import { useState } from 'react'
+import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Tag, Typography } from 'antd'
 import {
-  BarChartOutlined, CalendarOutlined, DashboardOutlined, FileTextOutlined, LogoutOutlined, SettingOutlined,
-  TeamOutlined, UserOutlined, LineChartOutlined, KeyOutlined, IdcardOutlined, CheckSquareOutlined, SwapOutlined, LaptopOutlined,
+  CalendarOutlined, DashboardOutlined, LogoutOutlined, SettingOutlined, TeamOutlined, UserOutlined, LineChartOutlined,
+  KeyOutlined, LaptopOutlined, ScheduleOutlined, MenuOutlined,
 } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext'
 import { NotificationBell } from './NotificationBell'
+import { BrandMark } from '../components/DeskMeter'
 
 const { Header, Content, Sider } = Layout
+
+function Brand() {
+  return (
+    <div className="brand">
+      <BrandMark />
+      <span>OfficeFlow</span>
+    </div>
+  )
+}
 
 export function AppLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const isManager = user?.role === 'MANAGER'
+  const screens = Grid.useBreakpoint()
+  const desktop = screens.lg !== false // до первого измерения считаем экран широким, чтобы меню не мигало
+  const [drawer, setDrawer] = useState(false)
 
-  const items = [
-    { key: '/calendar', icon: <CalendarOutlined />, label: 'Календарь' },
-    { key: '/team', icon: <TeamOutlined />, label: 'Команда' },
-    { key: '/preferences', icon: <SwapOutlined />, label: 'Предпочтения' },
-    { key: '/my-statistics', icon: <LineChartOutlined />, label: 'Моя статистика' },
-    ...(isManager
-      ? [{
+  // Руководитель: «Команда» и «Сотрудники» собраны в один раздел, «Моя статистика», «Отчёты» и «Аналитика» — в другой
+  const items = isManager
+    ? [
+        { key: '/calendar', icon: <CalendarOutlined />, label: 'Календарь' },
+        {
           type: 'group' as const, key: 'manager', label: 'Руководитель',
           children: [
             { key: '/manager/dashboard', icon: <DashboardOutlined />, label: 'Дашборд' },
+            { key: '/manager/control', icon: <ScheduleOutlined />, label: 'Контроль задач' },
             { key: '/manager/remote-work', icon: <LaptopOutlined />, label: 'Удалёнка' },
-            { key: '/manager/allocation', icon: <SwapOutlined />, label: 'Распределение' },
-            { key: '/manager/tasks', icon: <CheckSquareOutlined />, label: 'Задачи команды' },
-            { key: '/manager/analytics', icon: <BarChartOutlined />, label: 'Аналитика' },
-            { key: '/manager/reports', icon: <FileTextOutlined />, label: 'Отчёты' },
-            { key: '/manager/employees', icon: <IdcardOutlined />, label: 'Сотрудники' },
+            { key: '/manager/team', icon: <TeamOutlined />, label: 'Команда' },
+            { key: '/manager/stats', icon: <LineChartOutlined />, label: 'Статистика' },
             { key: '/manager/settings', icon: <SettingOutlined />, label: 'Настройки' },
           ],
-        }]
-      : []),
-  ]
+        },
+      ]
+    : [
+        { key: '/calendar', icon: <CalendarOutlined />, label: 'Календарь' },
+        { key: '/team', icon: <TeamOutlined />, label: 'Команда' },
+        { key: '/my-statistics', icon: <LineChartOutlined />, label: 'Моя статистика' },
+      ]
 
   const profileMenu = {
     items: [
@@ -48,28 +62,44 @@ export function AppLayout() {
     },
   }
 
+  const menu = (
+    <Menu mode="inline" theme="dark" selectedKeys={[pathname]} items={items}
+      onClick={(e) => { navigate(e.key); setDrawer(false) }} style={{ borderInlineEnd: 0, background: 'transparent' }} />
+  )
+
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      {/* на узких экранах панель сворачивается и открывается кнопкой-«язычком» */}
-      <Sider className="app-sider" breakpoint="lg" collapsedWidth={0} width={230} theme="light"
-        style={{ borderRight: '1px solid #f0f0f0' }}>
-        <div style={{ padding: '16px 20px', fontWeight: 700, fontSize: 18 }}>OfficeFlow</div>
-        <Menu mode="inline" selectedKeys={[pathname]} items={items} onClick={(e) => navigate(e.key)}
-          style={{ borderInlineEnd: 0 }} />
-      </Sider>
+      {desktop && (
+        <Sider className="app-sider" width={236} theme="dark">
+          <div className="sider-inner">
+            <Brand />
+            {menu}
+          </div>
+        </Sider>
+      )}
+      {!desktop && (
+        <Drawer open={drawer} onClose={() => setDrawer(false)} placement="left" width={264} closable={false}
+          styles={{ body: { padding: 0, background: '#17212B' }, header: { display: 'none' } }}>
+          <Brand />
+          {menu}
+        </Drawer>
+      )}
       <Layout>
-        <Header style={{ background: '#fff', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 12,
-          padding: '0 16px', borderBottom: '1px solid #f0f0f0' }}>
+        <Header className="app-header">
+          {!desktop && (
+            <Button type="text" icon={<MenuOutlined />} aria-label="Открыть меню" onClick={() => setDrawer(true)} />
+          )}
+          <span style={{ flex: 1 }} />
           <NotificationBell />
           <Dropdown menu={profileMenu} trigger={['click']}>
             <Space style={{ cursor: 'pointer' }} role="button" tabIndex={0} aria-label="Меню профиля">
-              <Avatar icon={<UserOutlined />} />
+              <Avatar style={{ background: '#1F6F5C' }} icon={<UserOutlined />} />
               <Typography.Text className="user-name">{user?.firstName} {user?.lastName}</Typography.Text>
               {isManager && <Tag color="gold" style={{ marginInlineEnd: 0 }}>Руководитель</Tag>}
             </Space>
           </Dropdown>
         </Header>
-        <Content style={{ padding: 16, maxWidth: 1200, width: '100%', margin: '0 auto' }}>
+        <Content className="app-content">
           <Outlet />
         </Content>
       </Layout>
