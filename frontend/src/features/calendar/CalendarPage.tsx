@@ -28,7 +28,6 @@ export function CalendarPage() {
   const queryClient = useQueryClient()
   const [month, setMonth] = useState(() => dayjs(todayBishkek()).startOf('month'))
   const [selected, setSelected] = useState<CalendarDay | null>(null)
-  // вкладка запоминается: если работаете с задачами, следующий день тоже откроется на «Задачах»
   const [tab, setTab] = useState<'presence' | 'tasks' | 'report'>('presence')
 
   const from = month.format(DATE_FMT)
@@ -39,7 +38,6 @@ export function CalendarPage() {
     queryFn: () => calendarApi.get(from, to),
   })
 
-  // задачи месяца нужны только для счётчиков в ячейках; ошибка загрузки календарь не блокирует
   const tasksQuery = useQuery({
     queryKey: ['tasks', 'range', from, to],
     queryFn: () => tasksApi.range(from, to),
@@ -55,7 +53,6 @@ export function CalendarPage() {
     return map
   }, [tasksQuery.data])
 
-  // карточка «Сегодня» живёт отдельным запросом: она нужна, даже когда открыт другой месяц
   const today = todayBishkek()
   const todayQuery = useQuery({
     queryKey: ['calendar', today, today],
@@ -91,18 +88,17 @@ export function CalendarPage() {
     },
     onError: (e) => {
       message.error(errorMessage(e))
-      refresh() // данные могли устареть (например, место заняли)
+      refresh() 
       setSelected(null)
     },
   })
 
   const cells = useMemo(() => {
     if (!data) return []
-    const offset = (month.day() + 6) % 7 // неделя начинается с понедельника
+    const offset = (month.day() + 6) % 7 
     return [...Array<null>(offset).fill(null), ...data]
   }, [data, month])
 
-  // выбранный день берём из свежих данных, чтобы модальное окно не показывало устаревшее
   const current = selected ? data?.find((d) => d.date === selected.date) ?? selected : null
   const myRecords = (data ?? []).filter((d) => d.myStatus !== 'NONE')
 

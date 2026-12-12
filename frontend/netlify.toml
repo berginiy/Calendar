@@ -1,0 +1,13 @@
+# Netlify: сборка фронтенда. Файл лежит в папке frontend (Base directory = frontend).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Одностраничное приложение: любой адрес (например, /manager/control) открывает index.html
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

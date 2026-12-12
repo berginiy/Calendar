@@ -31,10 +31,7 @@ function toForm(t: Task, over: Partial<ManagerTaskForm> = {}): ManagerTaskForm {
   }
 }
 
-/**
- * Панель руководителя в окне дня: все сотрудники с их статусом (офис / удалённо) →
- * задачи выбранного сотрудника с массовыми действиями, добавлением, правкой и удалением.
- */
+
 export function ManagerDayPanel({ date }: { date: string }) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -68,7 +65,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
   const counts = { OFFICE: 0, REMOTE: 0, NONE: 0 } as Record<MyStatus, number>
   members.forEach((m) => { counts[m.status] += 1 })
 
-  // ---------------------------------------------------------------- мутации
   const save = useMutation({
     mutationFn: (v: FormValues) => {
       const body: ManagerTaskForm = {
@@ -81,7 +77,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
     onError: fail,
   })
 
-  /** Отметка присутствия за сотрудника: сервер проверяет места, квоту и рабочий день и при отказе ничего не меняет. */
   const setPresence = useMutation({
     mutationFn: (status: MyStatus) => managerApi.setPresence({ userId: member!.userId, date, status }),
     onSuccess: (res) => {
@@ -94,7 +89,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
     onError: fail,
   })
 
-  /** Быстрая смена статуса одной задачи прямо в строке. */
   const setTaskStatus = useMutation({
     mutationFn: ({ task, status }: { task: Task; status: TaskStatus }) =>
       managerTasksApi.update(task.id, toForm(task, { status })),
@@ -108,7 +102,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
     onError: fail,
   })
 
-  /** Массовые операции: отдельные запросы, ошибки собираем и показываем одним сообщением. */
   const bulk = useMutation({
     mutationFn: async (op: { kind: 'status'; status: TaskStatus; items: Task[] } | { kind: 'delete'; items: Task[] }) => {
       const results = await Promise.allSettled(op.items.map((t) =>
@@ -135,7 +128,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
     })
   }
 
-  // ---------------------------------------------------------------- загрузка и ошибки
   if (team.isLoading || tasks.isLoading) return <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
   const err = team.error ?? tasks.error
   if (err) {
@@ -145,7 +137,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
     )
   }
 
-  // ---------------------------------------------------------------- задачи сотрудника
   if (member) {
     const list = byUser.get(member.userId) ?? []
     const ids = list.map((t) => t.id)
@@ -251,7 +242,6 @@ export function ManagerDayPanel({ date }: { date: string }) {
     )
   }
 
-  // ---------------------------------------------------------------- список сотрудников
   const shown = members.filter((m) => filter === 'ALL' || m.status === filter)
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
