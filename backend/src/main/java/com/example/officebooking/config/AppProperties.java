@@ -18,5 +18,5 @@ public record AppProperties(
     public record Cors(List<String> allowedOrigins) {}
 
     public record Bootstrap(String managerEmail, String managerPassword, String managerFirstName,
-                            String managerLastName, boolean demoData, String demoPassword) {}
+                            String managerLastName, boolean demoData, String demoPassword, boolean managerReset) {}
 }

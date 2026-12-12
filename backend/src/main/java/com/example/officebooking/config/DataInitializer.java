@@ -85,10 +85,15 @@ public class DataInitializer implements ApplicationRunner {
     }
 
     private void initManager() {
-        if (users.existsByRole(Role.MANAGER)) return;
         AppProperties.Bootstrap b = props.bootstrap();
-        if (b.managerEmail() == null || b.managerEmail().isBlank()
-                || b.managerPassword() == null || b.managerPassword().isBlank()) {
+        boolean hasCredentials = b.managerEmail() != null && !b.managerEmail().isBlank()
+                && b.managerPassword() != null && !b.managerPassword().isBlank();
+        if (b.managerReset() && hasCredentials) {
+            resetManager(b);
+            return;
+        }
+        if (users.existsByRole(Role.MANAGER)) return;
+        if (!hasCredentials) {
             log.warn("В системе нет ни одного MANAGER. Задайте BOOTSTRAP_MANAGER_EMAIL и BOOTSTRAP_MANAGER_PASSWORD и перезапустите приложение.");
             return;
         }
@@ -97,6 +102,31 @@ public class DataInitializer implements ApplicationRunner {
         }
         createUser(b.managerFirstName(), b.managerLastName(), b.managerEmail(), b.managerPassword(), Role.MANAGER);
         log.info("Создан первый руководитель: {}", b.managerEmail());
+    }
+
+    /**
+     * Аварийный сброс доступа (BOOTSTRAP_MANAGER_RESET=true): руководитель с указанным email получает пароль из
+     * BOOTSTRAP_MANAGER_PASSWORD, учётная запись включается; если такого пользователя нет, он создаётся.
+     * Переменную нужно удалить сразу после входа: иначе пароль будет сбрасываться при каждом запуске.
+     */
+    private void resetManager(AppProperties.Bootstrap b) {
+        if (b.managerPassword().length() < 8) {
+            throw new IllegalStateException("BOOTSTRAP_MANAGER_PASSWORD должен содержать не менее 8 символов");
+        }
+        String email = b.managerEmail().trim().toLowerCase();
+        User u = users.findByEmailIgnoreCase(email).orElse(null);
+        if (u == null) {
+            createUser(b.managerFirstName(), b.managerLastName(), email, b.managerPassword(), Role.MANAGER);
+            log.warn("BOOTSTRAP_MANAGER_RESET=true: создан руководитель {}. Удалите переменную BOOTSTRAP_MANAGER_RESET.", email);
+            return;
+        }
+        u.setRole(Role.MANAGER);
+        u.setEnabled(true);
+        u.setPasswordHash(encoder.encode(b.managerPassword()));
+        u.setMustChangePassword(false);
+        u.setUpdatedAt(Instant.now(clock));
+        users.save(u);
+        log.warn("BOOTSTRAP_MANAGER_RESET=true: пароль руководителя {} сброшен. Удалите переменную BOOTSTRAP_MANAGER_RESET.", email);
     }
 
     private void initDemoData() {
