@@ -11,6 +11,24 @@ export const tokenStorage = {
 
 export const api = axios.create({ baseURL: import.meta.env.VITE_API_URL ?? '/api' })
 
+/**
+ * Бесплатный Render засыпает после простоя и просыпается 1–3 минуты: в это время запросы получают сетевую ошибку или
+ * 502/503/504 от прокси. Запросы на чтение (GET) в этом случае повторяются с растущей паузой; изменяющие запросы
+ * (POST/PUT/DELETE) не повторяются, чтобы не выполнить действие дважды.
+ */
+export const retryPolicy = { delaysMs: [3000, 5000, 8000, 12000, 15000, 20000, 25000, 30000, 30000, 30000] }
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    retryCount?: number
+  }
+}
+
+function serverIsWaking(error: AxiosError): boolean {
+  const status = error.response?.status
+  return status === undefined || status === 502 || status === 503 || status === 504
+}
+
 let onUnauthorized: (() => void) | null = null
 export const setUnauthorizedHandler = (fn: (() => void) | null) => {
   onUnauthorized = fn
@@ -24,7 +42,16 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (r) => r,
-  (error: AxiosError<ApiError>) => {
+  async (error: AxiosError<ApiError>) => {
+    const cfg = error.config
+    if (cfg && cfg.method?.toLowerCase() === 'get' && serverIsWaking(error)) {
+      const attempt = cfg.retryCount ?? 0
+      if (attempt < retryPolicy.delaysMs.length) {
+        cfg.retryCount = attempt + 1
+        await new Promise((resolve) => setTimeout(resolve, retryPolicy.delaysMs[attempt]))
+        return api.request(cfg)
+      }
+    }
     // 401 на странице входа — это неверный пароль, а не истёкшая сессия
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
       onUnauthorized?.()
