@@ -1,5 +1,7 @@
 com\example\officebooking\QuotaPolicyTest.class
 com\example\officebooking\AllocationAlgorithmTest.class
+com\example\officebooking\security\SecurityConfig.class
+com\example\officebooking\CorsIntegrationTest.class
 com\example\officebooking\allocation\CsvCellTest.class
 com\example\officebooking\AnalyticsCalculatorTest.class
 com\example\officebooking\ManagerPresenceIntegrationTest.class
