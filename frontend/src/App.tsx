@@ -14,6 +14,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { ManagerRemoteWorkPage } from './features/remote-work/ManagerRemoteWorkPage'
 import { StatsHubPage, TeamHubPage } from './features/hub/HubPages'
 import { ManagerControlPage } from './features/manager-control/ManagerControlPage'
+import { HelpPage } from './features/help/HelpPage'
 
 export function App() {
   return (
@@ -33,6 +34,7 @@ export function App() {
             <Route path="/manager/analytics" element={<AnalyticsPage />} />
             <Route path="/manager/remote-work" element={<ManagerRemoteWorkPage />} />
             <Route path="/manager/tasks" element={<Navigate to="/manager/control" replace />} />
+            <Route path="/manager/help" element={<HelpPage />} />
             <Route path="/manager/control" element={<ManagerControlPage />} />
             <Route path="/manager/team" element={<TeamHubPage />} />
             <Route path="/manager/stats" element={<StatsHubPage />} />

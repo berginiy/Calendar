@@ -225,3 +225,10 @@ h1, h2, h3, h4 { letter-spacing: -0.01em; }
   /* основные кнопки в окнах — на всю ширину, чтобы удобно попадать пальцем */
   .ant-modal-body .ant-space-vertical > .ant-space-item > .ant-btn:not(.ant-btn-sm):not(.ant-btn-icon-only) { width: 100%; }
 }
+
+/* ---------- Обучение ---------- */
+.help-illus { text-align: left; background: var(--paper); border-radius: 10px; padding: 12px; pointer-events: none; user-select: none; min-height: 150px; }
+.help-cover { padding: 12px 12px 0; }
+.help-welcome { background: var(--ink); border-radius: 10px; min-height: 120px; display: grid; place-items: center; }
+.help-welcome svg { width: 56px; height: 56px; }
+.ant-tour { max-width: min(420px, calc(100vw - 24px)); }

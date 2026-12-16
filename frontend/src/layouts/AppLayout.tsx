@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Avatar, Button, Drawer, Dropdown, Grid, Layout, Menu, Space, Tag, Typography } from 'antd'
 import {
   CalendarOutlined, DashboardOutlined, LogoutOutlined, SettingOutlined, TeamOutlined, UserOutlined, LineChartOutlined,
-  KeyOutlined, LaptopOutlined, ScheduleOutlined, MenuOutlined,
+  KeyOutlined, LaptopOutlined, ScheduleOutlined, MenuOutlined, QuestionCircleOutlined,
 } from '@ant-design/icons'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext'
 import { NotificationBell } from './NotificationBell'
 import { BrandMark } from '../components/DeskMeter'
+import { ManagerTour } from '../features/help/ManagerTour'
 
 const { Header, Content, Sider } = Layout
 
@@ -42,6 +43,7 @@ export function AppLayout() {
             { key: '/manager/team', icon: <TeamOutlined />, label: 'Команда' },
             { key: '/manager/stats', icon: <LineChartOutlined />, label: 'Статистика' },
             { key: '/manager/settings', icon: <SettingOutlined />, label: 'Настройки' },
+            { key: '/manager/help', icon: <QuestionCircleOutlined />, label: 'Обучение' },
           ],
         },
       ]
@@ -102,6 +104,7 @@ export function AppLayout() {
         <Content className="app-content">
           <Outlet />
         </Content>
+        {isManager && user && <ManagerTour userId={user.id} />}
       </Layout>
     </Layout>
   )
