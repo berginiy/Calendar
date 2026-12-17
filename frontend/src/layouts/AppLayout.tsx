@@ -8,7 +8,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthContext'
 import { NotificationBell } from './NotificationBell'
 import { BrandMark } from '../components/DeskMeter'
-import { ManagerTour } from '../features/help/ManagerTour'
+import { OnboardingTour } from '../features/help/OnboardingTour'
+import { EMPLOYEE_LESSONS, MANAGER_LESSONS } from '../features/help/lessons'
 
 const { Header, Content, Sider } = Layout
 
@@ -51,6 +52,7 @@ export function AppLayout() {
         { key: '/calendar', icon: <CalendarOutlined />, label: 'Календарь' },
         { key: '/team', icon: <TeamOutlined />, label: 'Команда' },
         { key: '/my-statistics', icon: <LineChartOutlined />, label: 'Моя статистика' },
+        { key: '/help', icon: <QuestionCircleOutlined />, label: 'Обучение' },
       ]
 
   const profileMenu = {
@@ -104,7 +106,11 @@ export function AppLayout() {
         <Content className="app-content">
           <Outlet />
         </Content>
-        {isManager && user && <ManagerTour userId={user.id} />}
+        {user && (isManager
+          ? <OnboardingTour userId={user.id} lessons={MANAGER_LESSONS} helpRoute="/manager/help"
+              welcome="Это короткая экскурсия по всем разделам руководителя. Её можно закрыть в любой момент и запустить снова на странице «Обучение»." />
+          : <OnboardingTour userId={user.id} lessons={EMPLOYEE_LESSONS} helpRoute="/help"
+              welcome="Это короткая экскурсия: как отметиться в офисе или удалённо, заполнить отчёт и вести задачи. Её можно закрыть в любой момент и запустить снова на странице «Обучение»." />)}
       </Layout>
     </Layout>
   )

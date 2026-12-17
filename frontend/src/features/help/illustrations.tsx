@@ -1,7 +1,10 @@
 import { Segmented, Tag } from 'antd'
 import { DeskMeter } from '../../components/DeskMeter'
 
-
+/**
+ * Мини-макеты интерфейса для обучения. Это не скриншоты, а нарисованные кодом упрощённые копии экранов,
+ * поэтому они всегда в цветах сайта и не устаревают. Они не кликабельны.
+ */
 function Frame({ children }: { children: React.ReactNode }) {
   return <div className="help-illus" aria-hidden="true">{children}</div>
 }
@@ -143,4 +146,89 @@ export function IllProfile() {
       </div>
     </Frame>
   )
+}
+
+export function IllBookDay() {
+  return (
+    <Frame>
+      <div style={box}>
+        <div style={{ fontWeight: 650, fontSize: 13, marginBottom: 6 }}>14.12.2026, пн</div>
+        <div style={{ display: 'flex', gap: 14, fontSize: 11, borderBottom: '1px solid #E3E8E6', paddingBottom: 6, marginBottom: 8 }}>
+          <b style={{ color: '#1F6F5C', borderBottom: '2px solid #1F6F5C', paddingBottom: 4 }}>Присутствие</b>
+          <span style={{ color: '#8A94A0' }}>Задачи</span>
+        </div>
+        <div style={{ fontSize: 11, color: '#4A5560', marginBottom: 6 }}>Офис: 1 / 10, свободно: 9 · Мой статус: не выбран</div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <span style={{ background: '#1F6F5C', color: '#fff', borderRadius: 8, padding: '5px 10px', fontSize: 11, fontWeight: 600 }}>Забронировать место</span>
+          <span style={{ border: '1px solid #1F7AE0', color: '#1F7AE0', borderRadius: 8, padding: '5px 10px', fontSize: 11, fontWeight: 600 }}>Работаю удалённо</span>
+        </div>
+      </div>
+    </Frame>
+  )
+}
+
+export function IllReportForm() {
+  return (
+    <Frame>
+      <div style={box}>
+        <Tag color="green" style={{ margin: '0 0 6px' }}>Удалённо</Tag>
+        <div style={{ fontSize: 11, color: '#4A5560', marginBottom: 3 }}>Над чем планируете работать</div>
+        <div style={{ border: '1px solid #D9D9D9', borderRadius: 8, padding: 6, fontSize: 11, minHeight: 38 }}>Подготовить релиз, ответить на заявки</div>
+        <div style={{ fontSize: 11, color: '#4A5560', margin: '6px 0 3px' }}>Ссылки</div>
+        <div style={{ border: '1px solid #D9D9D9', borderRadius: 8, padding: 4, fontSize: 11 }}>
+          <Tag style={{ margin: 0 }}>https://jira.example.com/browse/B-7</Tag>
+        </div>
+        <span style={{ display: 'inline-block', marginTop: 8, background: '#1F6F5C', color: '#fff', borderRadius: 8, padding: '4px 12px', fontSize: 11, fontWeight: 600 }}>Сохранить отчёт</span>
+      </div>
+    </Frame>
+  )
+}
+
+export function IllTasks() {
+  const row = (title: string, status: string, checked: boolean) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0', borderBottom: '1px solid #F0F2F1', fontSize: 12 }}>
+      <input type="checkbox" readOnly checked={checked} /> <span style={{ flex: 1 }}>{title}</span>
+      <Tag style={{ margin: 0 }}>{status}</Tag>
+    </div>
+  )
+  return (
+    <Frame>
+      <div style={box}>
+        <div style={{ fontSize: 11, color: '#8A94A0', marginBottom: 2 }}>Выполнено 1 из 3</div>
+        {row('Ответить на заявки', 'Выполнено', true)}
+        {row('Подготовить релиз', 'В работе', false)}
+        {row('Сверить договор', 'К выполнению', false)}
+      </div>
+    </Frame>
+  )
+}
+
+export function IllTeamCalendar() {
+  const cell = (d: string, o: number, r: number) => (
+    <div style={{ ...box, flex: 1, textAlign: 'center', padding: 6 }}>
+      <div style={{ fontSize: 10, color: '#8A94A0' }}>{d}</div>
+      <div style={{ fontSize: 12, fontWeight: 650, color: '#5B3FD1' }}>{o}</div>
+      <div style={{ fontSize: 12, fontWeight: 650, color: '#1F7AE0' }}>{r}</div>
+    </div>
+  )
+  return (
+    <Frame>
+      <div style={{ display: 'flex', gap: 6 }}>{cell('Пн', 5, 2)}{cell('Вт', 7, 1)}{cell('Ср', 3, 4)}{cell('Чт', 8, 0)}{cell('Пт', 4, 3)}</div>
+      <div style={{ fontSize: 11, color: '#8A94A0', marginTop: 6 }}>
+        <span style={{ color: '#5B3FD1' }}>■</span> в офисе &nbsp; <span style={{ color: '#1F7AE0' }}>■</span> удалённо
+      </div>
+    </Frame>
+  )
+}
+
+export function IllMyStats() {
+  const bar = (label: string, used: number, limit: number) => (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}><span>{label}</span><b>{used} из {limit}</b></div>
+      <div style={{ height: 8, background: '#ECEFEE', borderRadius: 4, overflow: 'hidden', marginTop: 3 }}>
+        <span style={{ display: 'block', width: `${(used * 100) / limit}%`, height: '100%', background: '#1F7AE0' }} />
+      </div>
+    </div>
+  )
+  return <Frame><div style={box}>{bar('Удалёнка на этой неделе', 1, 2)}{bar('Удалёнка в этом месяце', 3, 8)}</div></Frame>
 }

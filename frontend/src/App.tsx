@@ -14,7 +14,7 @@ import { SettingsPage } from './features/settings/SettingsPage'
 import { ManagerRemoteWorkPage } from './features/remote-work/ManagerRemoteWorkPage'
 import { StatsHubPage, TeamHubPage } from './features/hub/HubPages'
 import { ManagerControlPage } from './features/manager-control/ManagerControlPage'
-import { HelpPage } from './features/help/HelpPage'
+import { EmployeeHelpPage, HelpPage } from './features/help/HelpPage'
 
 export function App() {
   return (
@@ -28,6 +28,7 @@ export function App() {
           <Route path="/my-statistics" element={<MyStatisticsPage />} />
           {/* задачи теперь открываются из календаря; старые ссылки ведут туда же */}
           <Route path="/tasks" element={<Navigate to="/calendar" replace />} />
+          <Route path="/help" element={<EmployeeHelpPage />} />
           <Route path="/preferences" element={<Navigate to="/calendar" replace />} />
           <Route element={<ProtectedRoute roles={['MANAGER']} />}>
             <Route path="/manager/dashboard" element={<DashboardPage />} />
