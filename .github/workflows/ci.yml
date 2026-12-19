@@ -1,0 +1,46 @@
+# Автопроверка при каждом изменении: сборка и тесты бэкенда и фронтенда.
+# Интеграционные тесты бэкенда используют Docker (Testcontainers): на серверах GitHub он уже установлен.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: Бэкенд (сборка и тесты)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Тесты (юнит и интеграционные)
+        run: mvn -B test
+
+  frontend:
+    name: Фронтенд (типы, тесты, сборка)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Проверка типов
+        run: npx tsc -b
+      - name: Тесты
+        run: npx vitest run
+      - name: Сборка
+        run: npm run build
